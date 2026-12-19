@@ -1,0 +1,179 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABF Admin Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{font-family:Arial,sans-serif;background:#f4f7fb;margin:0;color:#17263b}
+header{background:#102b50;color:white;padding:20px}
+main{padding:18px;max-width:1000px;margin:auto}
+.card{background:white;padding:18px;margin:15px 0;border-radius:12px;box-shadow:0 2px 8px #0001}
+input,button,select{padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:7px;font-size:16px}
+input{width:90%;max-width:400px}
+button{background:#d6b56f;color:#17263b;font-weight:bold;border:0}
+table{width:100%;border-collapse:collapse;background:white}
+th,td{padding:10px;border-bottom:1px solid #ddd;text-align:left}
+.wrap{overflow-x:auto}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+<h2>ABF ADMIN DASHBOARD</h2>
+<p>Association of Bd Friends</p>
+</header>
+
+<main>
+<div class="card" id="loginBox">
+<h3>Administrator Login</h3>
+<input id="email" type="email" placeholder="Admin email"><br>
+<input id="password" type="password" placeholder="Password"><br>
+<button onclick="login()">LOGIN</button>
+<p id="message"></p>
+</div>
+
+<div id="dashboard" class="hidden">
+<div class="card">
+<h3>Members Dashboard</h3>
+<p id="total">Loading members...</p>
+<button onclick="loadMembers()">Refresh</button>
+<button onclick="logout()">Logout</button>
+</div>
+<div class="card wrap">
+<table>
+<thead>
+<tr>
+<th>Reg. No.</th>
+<th>Full name</th>
+<th>Phone</th>
+<th>Email</th>
+<th>Status</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody id="members"></tbody>
+</table>
+</div>
+</div>
+</main>
+
+<script>
+const SUPABASE_URL = "https://wnxmzrephveawlqeshpb.supabase.co";
+const SUPABASE_KEY = "sb_publishable_kDqPbs3jvsJQQmOYh9zTLg_-JFpbZHK";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL, SUPABASE_KEY
+);
+
+async function login(){
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const message = document.getElementById("message");
+
+  message.textContent = "Signing in...";
+
+  const {data,error} = await db.auth.signInWithPassword({
+    email,password
+  });
+
+  if(error){
+    message.textContent = error.message;
+    return;
+  }
+
+  const {data:admin,error:adminError} = await db
+    .from("abf_admins")
+    .select("user_id")
+    .eq("user_id",data.user.id)
+    .maybeSingle();
+
+  if(adminError || !admin){
+    await db.auth.signOut();
+    message.textContent = "This account is not an ABF administrator.";
+    return;
+  }
+
+  document.getElementById("loginBox").classList.add("hidden");
+  document.getElementById("dashboard").classList.remove("hidden");
+  loadMembers();
+}
+
+async function loadMembers(){
+  const {data,error} = await db
+    .from("abf_members")
+    .select("*")
+    .order("created_at",{ascending:false});
+
+  if(error){
+    document.getElementById("total").textContent =
+      "Could not load members: " + error.message;
+    return;
+  }
+
+  document.getElementById("total").textContent =
+    "Total registrations: " + data.length;
+
+  const body = document.getElementById("members");
+  body.innerHTML = "";
+
+  data.forEach(member=>{
+    const tr = document.createElement("tr");
+
+    [
+      member.registration_number,
+      member.full_name,
+      member.phone,
+      member.email,
+      member.status
+    ].forEach(value=>{
+      const td = document.createElement("td");
+      td.textContent = value || "";
+      tr.appendChild(td);
+    });
+
+    const action = document.createElement("td");
+    const select = document.createElement("select");
+
+    ["pending","approved","rejected"].forEach(status=>{
+      const option = document.createElement("option");
+      option.value = status;
+      option.textContent = status;
+      if(member.status === status) option.selected = true;
+      select.appendChild(option);
+    });
+
+    const button = document.createElement("button");
+    button.textContent = "Save";
+    button.onclick = async ()=>{
+      button.disabled = true;
+      const {error:updateError} = await db
+        .from("abf_members")
+        .update({status:select.value})
+        .eq("id",member.id);
+
+      button.disabled = false;
+
+      if(updateError){
+        alert("Update failed: " + updateError.message);
+      }else{
+        alert("Member status updated.");
+        loadMembers();
+      }
+    };
+
+    action.append(select,button);
+    tr.appendChild(action);
+    body.appendChild(tr);
+  });
+}
+
+async function logout(){
+  await db.auth.signOut();
+  location.reload();
+}
+</script>
+</body>
+</html>
