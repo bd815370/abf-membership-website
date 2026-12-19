@@ -1,0 +1,132 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Association of Bd Friends</title>
+<style>
+:root{--navy:#102b50;--gold:#d6b56f;--ink:#17263b;--bg:#f4f7fb}
+*{box-sizing:border-box}
+body{margin:0;font:16px Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5}
+header,footer{background:var(--navy);color:white;padding:18px 5vw}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.logo{color:var(--gold);font-weight:900;font-size:24px}
+.btn,button{background:var(--gold);color:#17263b;border:0;border-radius:9px;padding:12px 17px;font-weight:bold;text-decoration:none;cursor:pointer}
+.hero{background:linear-gradient(120deg,#102b50,#1b4775);color:white;padding:55px 5vw}
+.hero h1{font-size:clamp(34px,5vw,52px);max-width:700px;line-height:1.1}
+.hero p{color:#dce7f3;max-width:650px}
+main{max-width:1050px;margin:auto;padding:35px 5vw}
+.layout{display:grid;grid-template-columns:1fr 280px;gap:18px}
+.panel{background:white;border:1px solid #e3e9f1;border-radius:15px;padding:22px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.field{display:flex;flex-direction:column;gap:5px}
+label{font-weight:bold;font-size:13px}
+.full,.submit{grid-column:1/-1}
+input,select,textarea{padding:12px;border:1px solid #d6deea;border-radius:8px;font:inherit;width:100%}
+.muted,.hint{color:#66758a;font-size:13px}
+.submit{background:var(--navy);color:white}
+.notice{display:none;padding:14px;margin-top:15px;border-radius:10px;background:#eaf7f0}
+.contact{color:#168653;font-weight:bold}
+@media(max-width:720px){.layout{grid-template-columns:1fr}}
+@media(max-width:500px){form{grid-template-columns:1fr}.full,.submit{grid-column:auto}}
+</style>
+</head>
+<body>
+<header>
+<div><span class="logo">ABF</span><br><b>ASSOCIATION OF BD FRIENDS</b></div>
+<a class="btn" href="#register">Join for free</a>
+</header>
+<section class="hero">
+<h1>Friendship. Unity. Connection.</h1>
+<p>Welcome to the Association of Bd Friends. Membership is open to everyone and registration is completely free.</p>
+<a class="btn" href="#register">Start registration</a>
+</section>
+<main id="register">
+<h2>Membership application</h2>
+<p class="muted">Complete the form below. Your application will be reviewed by the association.</p>
+<div class="layout">
+<section class="panel">
+<form id="f">
+<div class="field"><label>Full name *</label><input id="name" required maxlength="120"></div>
+<div class="field"><label>Date of birth *</label><input id="dob" type="date" required></div>
+<div class="field"><label>Phone number *</label><input id="phone" type="tel" required maxlength="30"></div>
+<div class="field"><label>Email</label><input id="email" type="email"></div>
+<div class="field"><label>Gender</label><select id="gender"><option value="">Prefer not to say</option><option>Female</option><option>Male</option><option>Other</option></select></div>
+<div class="field"><label>Occupation</label><input id="occupation"></div>
+<div class="field full"><label>Residential address *</label><textarea id="address" required></textarea></div>
+<div class="field"><label>Supporting document (optional)</label><input id="doc" type="file" accept=".pdf,.jpg,.jpeg,.png"><small class="hint">PDF/JPG/PNG, max 5 MB</small></div>
+<div class="field"><label>Passport photograph (optional)</label><input id="photo" type="file" accept="image/jpeg,image/png"><small class="hint">JPG/PNG, max 5 MB</small></div>
+<div class="field full"><label><input id="consent" type="checkbox" required style="width:auto"> I confirm my details are accurate and consent to ABF processing this application.</label></div>
+<button class="submit" id="send">Submit free application</button>
+</form>
+<div id="result" class="notice"></div>
+</section>
+<aside class="panel">
+<h3>Need help?</h3>
+<p>Contact ABF on WhatsApp:</p>
+<a class="contact" href="https://wa.me/2348130629191">+234 813 062 9191</a>
+<hr>
+<p class="muted">Your application is initially marked pending. Save the ABF reference number displayed after submission.</p>
+</aside>
+</div>
+</main>
+<footer>© Association of Bd Friends. Free membership registration.</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const db=window.supabase.createClient(
+"https://wnxmzrephveawlqeshpb.supabase.co",
+"sb_publishable_kDqPbs3jvsJQQmOYh9zTLg_-JFpbZHK"
+);
+const form=document.getElementById("f");
+const result=document.getElementById("result");
+const send=document.getElementById("send");
+
+async function upload(file,kind){
+if(!file)return null;
+if(file.size>5242880)throw Error("Each file must be 5 MB or smaller.");
+if(!["application/pdf","image/jpeg","image/png"].includes(file.type))throw Error("Only PDF, JPG and PNG files are accepted.");
+const path=crypto.randomUUID()+"/"+kind+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+const {error}=await db.storage.from("abf-documents").upload(path,file,{upsert:false,contentType:file.type});
+if(error)throw error;
+return path;
+}
+
+form.addEventListener("submit",async e=>{
+e.preventDefault();
+if(!form.reportValidity())return;
+send.disabled=true;
+send.textContent="Submitting...";
+result.style.display="none";
+try{
+const dp=await upload(document.getElementById("doc").files[0],"document");
+const pp=await upload(document.getElementById("photo").files[0],"photo");
+const {data,error}=await db.rpc("submit_abf_application",{
+p_full_name:document.getElementById("name").value.trim(),
+p_date_of_birth:document.getElementById("dob").value,
+p_phone:document.getElementById("phone").value.trim(),
+p_email:document.getElementById("email").value.trim()||null,
+p_gender:document.getElementById("gender").value||null,
+p_occupation:document.getElementById("occupation").value.trim()||null,
+p_residential_address:document.getElementById("address").value.trim(),
+p_document_path:dp,
+p_photo_path:pp
+});
+if(error)throw error;
+const row=Array.isArray(data)?data[0]:data;
+if(!row?.registration_number)throw Error("No registration number was returned.");
+result.textContent="Application received. Your reference number is "+row.registration_number+". Keep it safe.";
+result.style.display="block";
+form.reset();
+}catch(err){
+result.textContent="Could not submit: "+err.message;
+result.style.display="block";
+result.style.background="#fff0ef";
+}finally{
+send.disabled=false;
+send.textContent="Submit free application";
+}
+});
+</script>
+</body>
+</html>
